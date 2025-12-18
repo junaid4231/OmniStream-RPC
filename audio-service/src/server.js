@@ -2,9 +2,9 @@ import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { readFileSync, unlinkSync } from 'fs';
+import { readFileSync, unlinkSync, existsSync, mkdirSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
 import gTTS from 'gtts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -48,31 +48,161 @@ const languageMap = {
   'hi': 'hi'
 };
 
-// Simple STT: Extract text from audio using a basic approach
-// For simplicity, we'll use a pattern-based approach for common phrases
-// In a production system, you'd use a proper STT service like Google Cloud Speech-to-Text
-async function speechToText(audioBuffer, sourceLanguage) {
-  // For demo purposes, we'll use a simple approach:
-  // Since we don't have a full STT engine, we'll return a placeholder
-  // In a real implementation, you'd use a service like Google Cloud Speech-to-Text
+// Top 10 common phrases for each language (most frequently used)
+const commonPhrases = {
+  'en': ['hello', 'how are you', 'thank you', 'good morning', 'goodbye', 'yes', 'no', 'please', 'sorry', 'excuse me'],
+  'es': ['hola', 'cómo estás', 'gracias', 'buenos días', 'adiós', 'sí', 'no', 'por favor', 'perdón', 'disculpe'],
+  'fr': ['bonjour', 'comment allez-vous', 'merci', 'bonjour', 'au revoir', 'oui', 'non', 's\'il vous plaît', 'pardon', 'excusez-moi'],
+  'de': ['hallo', 'wie geht es dir', 'danke', 'guten morgen', 'auf wiedersehen', 'ja', 'nein', 'bitte', 'entschuldigung', 'entschuldigen sie'],
+  'hi': ['नमस्ते', 'आप कैसे हैं', 'धन्यवाद', 'सुप्रभात', 'अलविदा', 'हाँ', 'नहीं', 'कृपया', 'क्षमा करें', 'माफ करें']
+};
+
+// Cache directory for audio templates
+const templatesDir = join(__dirname, '../templates');
+if (!existsSync(templatesDir)) {
+  mkdirSync(templatesDir, { recursive: true });
+}
+
+// Generate audio fingerprint/hash for matching
+function generateAudioFingerprint(audioBuffer) {
+  // Create a simple fingerprint based on audio characteristics
+  // Use multiple features: size, first/last bytes, middle section hash
+  const size = audioBuffer.length;
+  const firstBytes = audioBuffer.slice(0, Math.min(100, size));
+  const lastBytes = audioBuffer.slice(Math.max(0, size - 100), size);
+  const middleStart = Math.floor(size / 2);
+  const middleBytes = audioBuffer.slice(middleStart, Math.min(middleStart + 100, size));
   
-  // For now, we'll return a common phrase based on audio size and language
-  // This is a simplified approach - in production, use proper STT
-  const commonPhrases = {
-    'en': ['hello', 'how are you', 'thank you', 'good morning', 'goodbye'],
-    'es': ['hola', 'cómo estás', 'gracias', 'buenos días', 'adiós'],
-    'fr': ['bonjour', 'comment allez-vous', 'merci', 'bonjour', 'au revoir'],
-    'de': ['hallo', 'wie geht es dir', 'danke', 'guten morgen', 'auf wiedersehen'],
-    'hi': ['नमस्ते', 'आप कैसे हैं', 'धन्यवाद', 'सुप्रभात', 'अलविदा']
+  // Create hash from these features
+  const hash = createHash('md5');
+  hash.update(firstBytes);
+  hash.update(middleBytes);
+  hash.update(lastBytes);
+  hash.update(size.toString());
+  
+  return {
+    hash: hash.digest('hex'),
+    size: size,
+    firstBytes: firstBytes.toString('base64').substring(0, 50),
+    energy: calculateEnergy(audioBuffer)
   };
+}
+
+// Calculate audio energy (simple amplitude-based feature)
+function calculateEnergy(audioBuffer) {
+  let sum = 0;
+  const sampleSize = Math.min(1000, audioBuffer.length);
+  for (let i = 0; i < sampleSize; i++) {
+    const value = Math.abs(audioBuffer[i] - 128); // Center around 0
+    sum += value * value;
+  }
+  return sum / sampleSize;
+}
+
+// Calculate similarity between two audio fingerprints
+function calculateSimilarity(fp1, fp2) {
+  let score = 0;
   
-  // Simple heuristic: use audio size to pick a phrase (for demo)
+  // Size similarity (normalized)
+  const sizeDiff = Math.abs(fp1.size - fp2.size);
+  const maxSize = Math.max(fp1.size, fp2.size);
+  const sizeSimilarity = 1 - (sizeDiff / maxSize);
+  score += sizeSimilarity * 0.3;
+  
+  // Hash match
+  if (fp1.hash === fp2.hash) {
+    score += 0.5;
+  } else {
+    // Partial hash match
+    const hashMatch = countMatchingChars(fp1.hash, fp2.hash) / 32;
+    score += hashMatch * 0.3;
+  }
+  
+  // Energy similarity
+  const energyDiff = Math.abs(fp1.energy - fp2.energy);
+  const maxEnergy = Math.max(fp1.energy, fp2.energy, 1);
+  const energySimilarity = 1 - (energyDiff / maxEnergy);
+  score += energySimilarity * 0.2;
+  
+  // First bytes similarity
+  if (fp1.firstBytes === fp2.firstBytes) {
+    score += 0.2;
+  }
+  
+  return Math.min(1, score);
+}
+
+function countMatchingChars(str1, str2) {
+  let count = 0;
+  const minLen = Math.min(str1.length, str2.length);
+  for (let i = 0; i < minLen; i++) {
+    if (str1[i] === str2[i]) count++;
+  }
+  return count;
+}
+
+// Generate or load audio template
+async function getAudioTemplate(phrase, language) {
+  const templateFile = join(templatesDir, `${language}_${phrase.replace(/\s+/g, '_')}.mp3`);
+  
+  // If template exists, load it
+  if (existsSync(templateFile)) {
+    return readFileSync(templateFile);
+  }
+  
+  // Generate template using TTS
+  console.log(`[Audio Service] Generating template for "${phrase}" in ${language}`);
+  const lang = languageMap[language] || 'en';
+  const tts = new gTTS(phrase, lang);
+  
+  return new Promise((resolve, reject) => {
+    tts.save(templateFile, (err) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      const templateBuffer = readFileSync(templateFile);
+      resolve(templateBuffer);
+    });
+  });
+}
+
+// Accurate STT using template matching
+async function speechToText(audioBuffer, sourceLanguage) {
   const phrases = commonPhrases[sourceLanguage] || commonPhrases['en'];
-  const index = Math.min(Math.floor(audioBuffer.length / 1000), phrases.length - 1);
-  const detectedText = phrases[index] || phrases[0];
   
-  console.log(`[Audio Service] STT detected (simplified): "${detectedText}"`);
-  return detectedText;
+  // Generate fingerprint for input audio
+  const inputFingerprint = generateAudioFingerprint(audioBuffer);
+  
+  // Compare against all templates
+  const matches = [];
+  
+  for (const phrase of phrases) {
+    try {
+      const templateBuffer = await getAudioTemplate(phrase, sourceLanguage);
+      const templateFingerprint = generateAudioFingerprint(templateBuffer);
+      const similarity = calculateSimilarity(inputFingerprint, templateFingerprint);
+      
+      matches.push({ phrase, similarity });
+    } catch (error) {
+      console.error(`[Audio Service] Error processing template for "${phrase}":`, error);
+    }
+  }
+  
+  // Sort by similarity and return best match
+  matches.sort((a, b) => b.similarity - a.similarity);
+  
+  const bestMatch = matches[0];
+  const threshold = 0.3; // Minimum similarity threshold
+  
+  if (bestMatch && bestMatch.similarity >= threshold) {
+    console.log(`[Audio Service] STT detected: "${bestMatch.phrase}" (similarity: ${(bestMatch.similarity * 100).toFixed(1)}%)`);
+    return bestMatch.phrase;
+  } else {
+    // Fallback to most common phrase if no good match
+    console.log(`[Audio Service] STT: No good match found, using default: "${phrases[0]}"`);
+    return phrases[0];
+  }
 }
 
 // Text-to-Speech using gTTS

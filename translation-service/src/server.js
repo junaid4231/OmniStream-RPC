@@ -384,14 +384,28 @@ function translateText(text, sourceLang, targetLang) {
     if (translations[sourceLang] && translations[sourceLang][targetLang]) {
       const wordTranslation = translations[sourceLang][targetLang][cleanWord];
       if (wordTranslation) {
+        console.log(
+          `[Translation Function] Word "${cleanWord}" translated from ${sourceLang} to ${targetLang}: "${wordTranslation}"`
+        );
         return wordTranslation + (punctuation ? punctuation[0] : "");
+      } else {
+        console.log(
+          `[Translation Function] Word "${cleanWord}" not found in ${sourceLang} → ${targetLang} dictionary`
+        );
       }
+    } else {
+      console.log(
+        `[Translation Function] No dictionary available for ${sourceLang} → ${targetLang}`
+      );
     }
 
-    // PRIORITY 2: If source is not English and word not found, try English as fallback
+    // PRIORITY 2: If source is not English and word not found in source language,
+    // and we're NOT translating to English, try English as fallback
     // (This handles cases where user types English but sourceLang is set to something else)
+    // NOTE: When translating TO English, we should only use the source language dictionary
     if (
       sourceLang !== "en" &&
+      targetLang !== "en" &&
       translations["en"] &&
       translations["en"][targetLang]
     ) {
@@ -407,28 +421,54 @@ function translateText(text, sourceLang, targetLang) {
 
   const wordByWordTranslation = translatedWords.join(" ");
 
+  console.log(`[Translation Function] Word-by-word result:`, {
+    original: lowerText,
+    translated: wordByWordTranslation.toLowerCase(),
+    areDifferent: wordByWordTranslation.toLowerCase() !== lowerText,
+  });
+
   // If we got a different result (some words were translated), return it
   if (wordByWordTranslation.toLowerCase() !== lowerText) {
     console.log(
       `[Translation Service] Word-by-word translation: ${sourceLang} → ${targetLang}`
     );
     return wordByWordTranslation;
+  } else {
+    console.log(
+      `[Translation Service] No words were translated, result same as input`
+    );
   }
 
   // Final fallback: if source is not English and no translation found,
-  // try translating from English (handles English text with wrong sourceLang)
+  // and we're NOT translating to English, try translating from English
+  // (handles English text with wrong sourceLang)
+  // NOTE: When translating TO English, we should only use the source language dictionary
   if (
     sourceLang !== "en" &&
-    isLikelyEnglish &&
+    targetLang !== "en" &&
     translations["en"] &&
     translations["en"][targetLang]
   ) {
-    console.log(
-      `[Translation Service] Fallback to English: detected English text with sourceLang=${sourceLang}`
-    );
-    const englishTranslation = translateFromEnglish(text, targetLang);
-    if (englishTranslation) {
-      return englishTranslation;
+    // Check if text looks like English (contains words from English dictionary)
+    const wordsInText = text.toLowerCase().split(/\s+/);
+    const hasEnglishWords = wordsInText.some((word) => {
+      const cleanWord = word.replace(/[.,!?;:]+$/, "").toLowerCase();
+      return (
+        translations["en"]["es"]?.[cleanWord] ||
+        translations["en"]["fr"]?.[cleanWord] ||
+        translations["en"]["de"]?.[cleanWord] ||
+        translations["en"]["hi"]?.[cleanWord]
+      );
+    });
+
+    if (hasEnglishWords) {
+      console.log(
+        `[Translation Service] Fallback to English: detected English text with sourceLang=${sourceLang}`
+      );
+      const englishTranslation = translateFromEnglish(text, targetLang);
+      if (englishTranslation) {
+        return englishTranslation;
+      }
     }
   }
 
