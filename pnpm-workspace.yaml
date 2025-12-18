@@ -1,0 +1,6 @@
+packages:
+  - 'client'
+  - 'api-gateway'
+  - 'translation-service'
+  - 'audio-service'
+

@@ -1,0 +1,18 @@
+{
+  "name": "pdc-chat-system",
+  "version": "1.0.0",
+  "description": "Distributed Chat System using REST & gRPC",
+  "private": true,
+  "scripts": {
+    "start:gateway": "pnpm --filter api-gateway start",
+    "start:translation": "pnpm --filter translation-service start",
+    "start:audio": "pnpm --filter audio-service start",
+    "start:client": "pnpm --filter client dev",
+    "start:all": "pnpm run start:translation & pnpm run start:audio & pnpm run start:gateway"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
+

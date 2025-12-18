@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package translation;
+
+// Translation Service
+service TranslationService {
+  rpc TranslateText(TextRequest) returns (TextResponse);
+}
+
+message TextRequest {
+  string text = 1;
+  string source_language = 2;
+  string target_language = 3;
+}
+
+message TextResponse {
+  string translated_text = 1;
+  string source_language = 2;
+  string target_language = 3;
+}
+

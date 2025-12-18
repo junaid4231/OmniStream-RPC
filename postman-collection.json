@@ -1,0 +1,178 @@
+{
+  "info": {
+    "name": "Distributed Chat System API",
+    "description": "Collection for testing the Distributed Chat System with REST and gRPC",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "Set User Language",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"user_123\",\n  \"language\": \"en\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/api/users/language",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "users", "language"]
+        }
+      }
+    },
+    {
+      "name": "Send Text Message",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"user_123\",\n  \"text\": \"hello\",\n  \"targetLanguage\": \"es\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/api/messages/text",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "messages", "text"]
+        }
+      }
+    },
+    {
+      "name": "Send Audio Message",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"user_123\",\n  \"audioData\": \"SGVsbG8gV29ybGQ=\",\n  \"targetLanguage\": \"es\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/api/messages/audio",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "messages", "audio"]
+        }
+      }
+    },
+    {
+      "name": "Get Chat History",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/messages/history?userId=user_123",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "messages", "history"],
+          "query": [
+            {
+              "key": "userId",
+              "value": "user_123"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Concurrency Demo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"user_123\",\n  \"texts\": [\"hello\", \"world\", \"how are you\"],\n  \"targetLanguage\": \"es\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/api/concurrency/demo",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "concurrency", "demo"]
+        }
+      }
+    },
+    {
+      "name": "Performance Comparison",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/performance/comparison",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "performance", "comparison"]
+        }
+      }
+    },
+    {
+      "name": "Get All Metrics",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/performance/metrics",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "performance", "metrics"]
+        }
+      }
+    },
+    {
+      "name": "Clear Metrics",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/performance/clear",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "performance", "clear"]
+        }
+      }
+    }
+  ]
+}
+

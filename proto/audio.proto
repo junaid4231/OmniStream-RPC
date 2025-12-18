@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package audio;
+
+// Audio Processing Service
+service AudioService {
+  rpc ProcessAudio(AudioRequest) returns (AudioResponse);
+}
+
+message AudioRequest {
+  bytes audio_data = 1;
+  string source_language = 2;
+  string target_language = 3;
+}
+
+message AudioResponse {
+  bytes translated_audio_data = 1;
+  string source_language = 2;
+  string target_language = 3;
+  int32 size = 4;
+}
+
